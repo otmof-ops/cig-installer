@@ -136,7 +136,7 @@ pub fn repo_of_origin(origin: &str) -> &'static str {
     match origin {
         "ciginstaller" => "otmof-ops/cig-installer",
         "cig-orchestrator" | "cigo" => "otmof-ops/cig-orchestrator",
-        "cigcompile" | "cig-compile" => "otmof-ops/cig-compile",
+        "cigcompile" | "cig-compile" | "cig-cherry" => "otmof-ops/cig-compile",
         "cigar-script" | "cigar" | "cigarscript" => "otmof-ops/cigar-script",
         _ => "otmof-ops/cig-script",
     }

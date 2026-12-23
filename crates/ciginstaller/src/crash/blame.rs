@@ -40,7 +40,7 @@ impl Product {
         Some(match origin {
             "cig" | "cig-script" => Product::Cig,
             "cigo" | "cig-orchestrator" => Product::Cigo,
-            "cigcompile" | "cig-compile" => Product::CigCompile,
+            "cigcompile" | "cig-compile" | "cig-cherry" => Product::CigCompile,
             "cigar" | "cigar-script" | "cigarscript" => Product::Cigar,
             "ciginstaller" | "cig-installer" => Product::Installer,
             _ => return None,
@@ -114,7 +114,13 @@ pub fn product_of_frame(frame: &str) -> Option<Product> {
     let f = frame.to_ascii_lowercase();
     let has = |needles: &[&str]| needles.iter().any(|n| f.contains(n));
     // longer, more specific names first: `cig_compile` before `cig`
-    if has(&["cig_compile", "cig-compile", "cigcompile"]) {
+    if has(&[
+        "cig_compile",
+        "cig-compile",
+        "cigcompile",
+        "cig_cherry",
+        "cig-cherry",
+    ]) {
         Some(Product::CigCompile)
     } else if has(&[
         "cig_orchestrator",

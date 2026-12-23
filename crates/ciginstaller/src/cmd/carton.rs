@@ -128,6 +128,7 @@ fn show(cx: &mut Cx, v: &str) -> Result<Outcome, InstallerError> {
     if !c.notes.is_empty() {
         r = r.detail(c.notes.clone());
     }
+    let mut left_out: Vec<String> = Vec::new();
     for (t, ver) in &c.products {
         let mut line = format!("{t} {ver}");
         if verbose {
@@ -137,9 +138,17 @@ fn show(cx: &mut Cx, v: &str) -> Result<Outcome, InstallerError> {
                 .map(|b| b.artifacts.keys().cloned().collect())
                 .unwrap_or_default();
             line.push_str(&format!("  targets: {}", targets.join(", ")));
-            if m.artifact(t, ver, &cigi_ui_target(&target)).is_none() {
-                line.push_str("  (no build for this machine)");
-            }
+        }
+        // not made for this machine: left out on install, and no fault. A build that is missing
+        // for a target the product declares is a fault of the release, said only with --verbose.
+        let here = cigi_ui_target(&target);
+        if !m.made_for(t, &here) {
+            line.push_str(&format!(
+                "  (not made for {here}: left out on this machine)"
+            ));
+            left_out.push(t.clone());
+        } else if verbose && m.artifact(t, ver, &here).is_none() {
+            line.push_str("  (no build for this machine)");
         }
         r = r.detail(line);
     }
@@ -153,6 +162,7 @@ fn show(cx: &mut Cx, v: &str) -> Result<Outcome, InstallerError> {
         "carton": c.version.to_string(),
         "products": c.products.iter().map(|(t, v)| (t.clone(), json!(v.to_string()))).collect::<serde_json::Map<_, _>>(),
         "packs": c.packs,
+        "left_out": left_out,
     })).into())
 }
 

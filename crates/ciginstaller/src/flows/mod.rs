@@ -40,6 +40,18 @@ use cigi_ui::InstallerError;
 
 use crate::errors::ie;
 
+/// The one line that says which products of a carton this machine leaves out, in the words
+/// every command uses: `cig-cherry is not made for macos-aarch64, so it is left out`.
+pub fn left_out_line(names: &[String], target: &cig_compat::Target) -> String {
+    match names {
+        [one] => format!("{one} is not made for {target}, so it is left out"),
+        _ => format!(
+            "{} are not made for {target}, so they are left out",
+            names.join(", ")
+        ),
+    }
+}
+
 /// Is this exact build installed and intact (a receipt that its files match)?
 pub fn present(home: &Home, tool: &str, v: &Version) -> bool {
     read_receipt(home, tool, v).is_ok() && verify_toolchain(home, tool, v).is_empty()

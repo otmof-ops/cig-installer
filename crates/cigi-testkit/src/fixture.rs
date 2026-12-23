@@ -60,6 +60,9 @@ pub struct Fixture {
     /// When set, the manifest lists only one shim for `cigar` (no `cigar-lsp`) and the archive
     /// holds only `bin/cigar`: simulates an older cigar release from before the language server.
     pub cigar_without_lsp: bool,
+    /// Per tool: the targets its definition declares and the target its builds are listed under
+    /// ([`Fixture::targets`]). A tool not named here is declared and built for this machine.
+    tool_targets: BTreeMap<String, (Vec<String>, String)>,
     products: Vec<ProductBuilder>,
     cartons: Vec<CartonSpec>,
     advisories: Vec<String>,
@@ -95,6 +98,7 @@ impl Fixture {
             releases,
             extra_cigo_shim: None,
             cigar_without_lsp: false,
+            tool_targets: BTreeMap::new(),
             products: Vec::new(),
             cartons: Vec::new(),
             advisories: Vec::new(),
@@ -105,6 +109,21 @@ impl Fixture {
     /// `$CIGSCRIPT_HOME` as a path.
     pub fn cigscript(&self) -> PathBuf {
         self.user_home.join(".cigscript")
+    }
+
+    /// Declare `tool` for the targets `declared` (without this: for this machine only) and list
+    /// each of its builds under `built_for`, which must be one of them. A tool declared for
+    /// other machines only is a product that is not made for this one; a tool declared for this
+    /// machine whose builds are listed under another target is a release that lost a file.
+    pub fn targets(&mut self, tool: &str, declared: &[&str], built_for: &str) -> &mut Self {
+        self.tool_targets.insert(
+            tool.to_string(),
+            (
+                declared.iter().map(|t| t.to_string()).collect(),
+                built_for.to_string(),
+            ),
+        );
+        self
     }
 
     /// A fake product version (replaces one declared before with the same tool and version).
@@ -285,6 +304,13 @@ impl Fixture {
                     " ]",
                 );
             }
+            if let Some((declared, _)) = self.tool_targets.get(*t) {
+                let list: Vec<String> = declared.iter().map(|d| format!("\"{d}\"")).collect();
+                def = def.replace(
+                    &format!("targets = [ \"{host}\" ]"),
+                    &format!("targets = [ {} ]", list.join(", ")),
+                );
+            }
             o.push_str(&def);
         }
         // builds
@@ -295,10 +321,10 @@ impl Fixture {
         }
         for (tool, list) in &by_tool {
             for (p, b) in list {
-                let key = if p.tool == "cigo" {
-                    "any".to_string()
-                } else {
-                    host.clone()
+                let key = match self.tool_targets.get(p.tool.as_str()) {
+                    Some((_, built_for)) => built_for.clone(),
+                    None if p.tool == "cigo" => "any".to_string(),
+                    None => host.clone(),
                 };
                 o.push_str(&format!(
                     "[build.{tool}.\"{v}\"]\nreleased = 2026-11-02\n[build.{tool}.\"{v}\".{key}]\nsha256 = \"{}\"\nsize   = {}\n\n",
@@ -325,7 +351,11 @@ impl Fixture {
                     .map(|n| format!("\"{n}\""))
                     .collect()
             };
-            let (dev, builder) = (pick(&["cig", "cigo"]), pick(&["cig", "cigo", "cigcompile"]));
+            // cig-cherry comes with both packs: it speeds up a script nobody builds
+            let (dev, builder) = (
+                pick(&["cig", "cigo", "cig-cherry"]),
+                pick(&["cig", "cigo", "cigcompile", "cig-cherry"]),
+            );
             o.push_str(&format!(
                 "[carton.\"{}\".packs]\ndev = [ {} ]\nbuilder = [ {} ]\n\n",
                 c.version,
@@ -495,6 +525,8 @@ fn tool_def(tool: &str, host: &str) -> String {
     match tool {
         "cig" => binary("cig", "otmof-ops/cig-script"),
         "cigcompile" => binary("cigcompile", "otmof-ops/cig-compile"),
+        // released by cig-compile, beside cigcompile (manifest/tools.toml)
+        "cig-cherry" => binary("cig-cherry", "otmof-ops/cig-compile"),
         "cigo" => "[tool.cigo]\nrepo    = \"otmof-ops/cig-orchestrator\"\ntag     = \"v{version}\"\nlayout  = \"archive\"\nasset   = \"cig-orchestrator-v{version}.tar.gz\"\nsidecar = \"{asset}.sha256\"\nstrip   = 1\nshims   = [ { name = \"cigo\", path = \"bin/cigo\", windows_path = \"bin/cigo.cmd\" } ]\ntargets = [ \"any\" ]\nattests = false\n\n".to_string(),
         "cigar" => format!(
             "[tool.cigar]\nrepo    = \"otmof-ops/cigar-script\"\ntag     = \"v{{version}}\"\nlayout  = \"archive\"\nasset   = \"cigar-v{{version}}-{{os}}-{{arch}}.tar.gz\"\nsidecar = \"{{asset}}.sha256\"\nstrip   = 0\nshims   = [ {{ name = \"cigar\", path = \"bin/cigar\", windows_path = \"bin/cigar.exe\" }}, {{ name = \"cigar-lsp\", path = \"bin/cigar-lsp\", windows_path = \"bin/cigar-lsp.exe\" }} ]\ntargets = [ \"{host}\" ]\nattests = false\n\n"

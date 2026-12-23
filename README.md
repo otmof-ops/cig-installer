@@ -31,7 +31,9 @@
 [`cigo`](https://github.com/otmof-ops/cig-orchestrator),
 [`cigcompile`](https://github.com/otmof-ops/cig-compile) and
 [`cigar`](https://github.com/otmof-ops/cigar-script) at the versions a project
-asks for. Everything comes out of a **carton**: one numbered set of builds
+asks for, and with cig its compiler for hot code,
+[`cig-cherry`](https://github.com/otmof-ops/cig-compile), on the machines cig
+loads native code on (Linux on x86-64 and aarch64). Everything comes out of a **carton**: one numbered set of builds
 that were checked to work together. You can take the whole carton, a named
 **pack** of it, or one **stick** from it, and whichever you take, it matches
 everything else from the same carton.
@@ -250,7 +252,7 @@ build ([decision 0005](docs/decisions/0005-the-home-a-tool-lives-in.md)):
 
 | Path | What is in it |
 | --- | --- |
-| `bin/` | the shims: `cig`, `cigo`, `cigcompile`, `cigar`, and `ciginstaller` |
+| `bin/` | the shims: `cig`, `cigo`, `cigcompile`, `cig-cherry`, `cigar`, `cigar-lsp`, and `ciginstaller`. A product that is not made for this machine is left out of a carton here and has no shim |
 | `toolchains/<tool>/<version>/` | each installed build, read-only, made of hard links to the store |
 | `humidor/` | cig's own shelf, `<version>/cig` and `index.json`, which cig reads |
 | `humidor/store/` | the shared store: `objects/<aa>/<sha256>` by content, and `tmp/` |

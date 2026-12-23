@@ -33,7 +33,14 @@ use crate::assemble::{
 };
 
 /// The products a local carton can hold, in build order.
-pub const TOOLS: [&str; 5] = ["cig", "cigo", "cigcompile", "cigar", "ciginstaller"];
+pub const TOOLS: [&str; 6] = [
+    "cig",
+    "cigo",
+    "cigcompile",
+    "cig-cherry",
+    "cigar",
+    "ciginstaller",
+];
 
 /// The Rust target each release workflow builds, and the manifest's name for that machine.
 pub const TARGETS: [(&str, &str); 8] = [
@@ -318,6 +325,7 @@ pub fn run(o: &Options, log: &mut dyn FnMut(&str)) -> Result<(Assembled, Vec<Bui
             "cig" => b.cig(tree, &dest)?,
             "cigo" => b.cigo(tree, &names.asset, &dest)?,
             "cigcompile" => b.cigcompile(tree, &dest)?,
+            "cig-cherry" => b.cig_cherry(tree, &dest)?,
             "cigar" => b.cigar(tree, &dest)?,
             _ => b.installer(tree, &dest)?,
         }
@@ -363,7 +371,8 @@ pub fn summary(o: &Options, target: &str, built: &[Built]) -> String {
         o.carton, o.channel, o.triple
     );
     for b in built {
-        let key = b.tool.to_ascii_uppercase();
+        // `cig-cherry` is `CIG_CHERRY`: a key the gate script can read as a variable name
+        let key = b.tool.to_ascii_uppercase().replace('-', "_");
         s.push_str(&format!("{key}={}\n{key}_ASSET={}\n", b.version, b.asset));
     }
     s
@@ -475,6 +484,22 @@ impl Builder<'_> {
             &self
                 .release_dir("cigcompile")
                 .join(format!("cigcompile{}", self.exe())),
+            dest,
+        )
+    }
+
+    /// `cig-cherry` is a `[[bin]]` of cig-compile's own crate: `--cig-cherry` takes the cig-compile
+    /// tree, and the build is the release workflow's (`cargo build --release --bin cig-cherry`)
+    /// with the same patches as cigcompile's, in a build folder of its own.
+    fn cig_cherry(&self, tree: &Path, dest: &Path) -> Result<(), String> {
+        let src = self.copy("cig-cherry", tree)?;
+        let mut args = strs(&["build", "--release", "--bin", "cig-cherry"]);
+        args.extend(self.patches(&[("cig", "cigscript"), ("cigar", "cigarscript")]));
+        self.cargo("cig-cherry", &src, &args)?;
+        copy_file(
+            &self
+                .release_dir("cig-cherry")
+                .join(format!("cig-cherry{}", self.exe())),
             dest,
         )
     }

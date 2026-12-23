@@ -1401,6 +1401,62 @@ fn parse_self_check(text: &str) -> Option<Result<Vec<ToolFinding>, String>> {
     Some(Ok(out))
 }
 
+/// The cig a `cig-cherry` build was made for: the `cigscript X.Y.Z` line of `cig-cherry --versions`.
+fn cherry_cig(versions: &str) -> Option<Version> {
+    versions.lines().find_map(|l| {
+        let mut words = l.split_whitespace();
+        (words.next() == Some("cigscript"))
+            .then(|| words.next().and_then(|v| Version::parse(v).ok()))
+            .flatten()
+    })
+}
+
+/// `cig-cherry` has no `__doctor`: it is asked `--versions`, and the cig it was built for is
+/// compared with the cig this machine runs. A build works with exactly that cig and cig refuses
+/// any other (E2384), so a pair that differs compiles nothing. Where the two match there is
+/// nothing to say.
+fn cherry_check(cx: &Cx, exe: &Path, ver: &Version) -> SelfCheck {
+    let ran = match run_args(exe, &["--versions"], &cx.home.root(), 60, None) {
+        Err(why) => return SelfCheck::Failed(why),
+        Ok(ran) => ran,
+    };
+    let Some(built_for) = cherry_cig(&ran.stdout) else {
+        return SelfCheck::Failed(
+            "`cig-cherry --versions` did not say which cig it was built for".to_string(),
+        );
+    };
+    let cig = super::family::installed_version(&cx.state, "cig");
+    if cig.as_ref() == Some(&built_for) {
+        return SelfCheck::Findings(Vec::new());
+    }
+    // a pair comes apart when one of the two is rolled back alone: the other follows it. Any
+    // other way, the next carton brings a pair that matches.
+    let rolled = |tool: &str| {
+        cx.state
+            .sticks
+            .iter()
+            .any(|s| s.tool == tool && s.is_rollback())
+    };
+    let fix = match (rolled("cig"), rolled("cig-cherry")) {
+        (true, false) => "ciginstaller rollback cig-cherry",
+        (false, true) => "ciginstaller rollback cig",
+        _ if cig.is_none() => "ciginstaller install carton",
+        _ => "ciginstaller update",
+    };
+    let here = cig.map_or("no cig is installed here".to_string(), |c| {
+        format!("the cig here is {c}")
+    });
+    SelfCheck::Findings(vec![ToolFinding {
+        check: "built for".to_string(),
+        sev: Sev::Action,
+        found: format!(
+            "cig-cherry {ver} is built for cig {built_for}, and {here}: cig refuses it, so no script is compiled to machine code"
+        ),
+        because: "`cig-cherry --versions` against the cig this machine runs".to_string(),
+        fix: Some(fix.to_string()),
+    }])
+}
+
 /// `(tool, version, its self-check)` for each of the machine's installed products. The check is
 /// `<tool> __doctor --json`: never `<tool> doctor`, which for cig and cigo is a stub that comes
 /// back here.
@@ -1427,6 +1483,10 @@ fn tool_doctors(cx: &Cx) -> Vec<(String, Version, SelfCheck)> {
             ));
             continue;
         };
+        if tool == "cig-cherry" {
+            out.push((tool.to_string(), ver.clone(), cherry_check(cx, &exe, &ver)));
+            continue;
+        }
         let check = match run_args(&exe, &["__doctor", "--json"], &cx.home.root(), 60, None) {
             Err(why) => SelfCheck::Failed(why),
             Ok(ran) => match parse_self_check(&ran.stdout) {

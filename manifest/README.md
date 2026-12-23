@@ -16,6 +16,8 @@ cargo xtask manifest assemble --carton 0.1.0 --cig 1.21.0 --cigo 1.19.0 --cigcom
   --notes "first carton: cig, cigo, cigcompile, cigar, ciginstaller" [--previous manifest-stable.toml]
 ```
 
+`--cig-cherry <version>` names a `cig-cherry` build: the compiler cig starts for a script's hot code, released by cig-compile beside `cigcompile` for `linux-x86_64` and `linux-aarch64` only. It is a product of its own, with `[product.cig-cherry."<version>"]` carrying `requires = { cig = "=X.Y.Z" }` (the cig its `--versions` names), and it belongs in the packs `dev` and `builder` both. On a machine its `targets` do not name, `install carton`, `install pack` and `update` leave it out and say so in one line; a build that is missing for a target a product does declare is E1815.
+
 `--cigar <version>` names a CigarScript build the same way as the other products; `tools.toml` says how it is fetched, and `products.toml` has `[product.cigar."0.1.0"]`, its first release. Cartons are numbered `0.N.P` until every product in them has reached 1.0.
 
 It refuses in any of these cases:

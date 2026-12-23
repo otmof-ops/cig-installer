@@ -156,6 +156,21 @@ impl ProductBuilder {
         self.shell.push('\n');
         self
     }
+    /// A fake `cig-cherry` built for `cig`: it requires exactly that cig, answers `--versions`
+    /// as the real one does (`cig-cherry <v>`, then `cigscript <cig>`), and for `bodies` copies
+    /// standard input to standard output byte for byte and then ends as its last argument says:
+    /// `--exit <n>` with that status, `--signal <n>` by that signal on itself. It names every
+    /// program by its path, so it runs with an empty environment.
+    pub fn cherry_for(&mut self, cig: &str) -> &mut Self {
+        self.requires("cig", &format!("={cig}"));
+        let v = self.version.clone();
+        self.shell(&format!(
+            "if [ \"$1\" = \"--versions\" ]; then echo \"cig-cherry {v}\"; echo \"cigscript {cig}\"; exit 0; fi\n\
+             if [ \"$1\" = \"bodies\" ]; then /bin/cat; \
+             if [ \"$2\" = \"--exit\" ]; then exit \"$3\"; fi; \
+             if [ \"$2\" = \"--signal\" ]; then kill -\"$3\" $$; fi; exit 0; fi"
+        ))
+    }
     /// The fake tool answers `<tool> __doctor --json` with `json` and exits 0. Without this the
     /// fake has no `__doctor`: it echoes its arguments, which is not JSON.
     pub fn doctor_json(&mut self, json: &str) -> &mut Self {

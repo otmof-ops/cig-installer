@@ -285,13 +285,24 @@ pub(super) fn pick_carton<'m>(
     })
 }
 
-fn tools_of(c: &Carton, m: &Manifest, a: &InstallArgs) -> Result<Vec<String>, InstallerError> {
+/// The tools an install is for, and the ones it leaves out. A carton or a pack leaves out a
+/// product that is not made for this machine (its `targets` do not name it): the rest installs
+/// whole. A tool asked for by its own name is never left out: it is installed or refused.
+fn tools_of(
+    c: &Carton,
+    m: &Manifest,
+    a: &InstallArgs,
+    target: &cig_compat::Target,
+) -> Result<(Vec<String>, Vec<String>), InstallerError> {
     let all: Vec<String> = c
         .products
         .keys()
         .filter(|t| t.as_str() != "ciginstaller")
         .cloned()
         .collect();
+    let here = |names: Vec<String>| -> (Vec<String>, Vec<String>) {
+        names.into_iter().partition(|t| m.made_for(t, target))
+    };
     let named = |names: &[String]| -> Result<Vec<String>, InstallerError> {
         for n in names {
             if !all.contains(n) {
@@ -305,9 +316,9 @@ fn tools_of(c: &Carton, m: &Manifest, a: &InstallArgs) -> Result<Vec<String>, In
         Ok(names.to_vec())
     };
     match &a.what {
-        What::Carton => Ok(all),
-        What::Stick(t) => named(std::slice::from_ref(t)),
-        What::Pick(names) => named(names),
+        What::Carton => Ok(here(all)),
+        What::Stick(t) => Ok((named(std::slice::from_ref(t))?, Vec::new())),
+        What::Pick(names) => Ok((named(names)?, Vec::new())),
         What::Pack(p) => {
             let members = m.pack(&c.version, p).ok_or_else(|| {
                 refused(
@@ -316,7 +327,7 @@ fn tools_of(c: &Carton, m: &Manifest, a: &InstallArgs) -> Result<Vec<String>, In
                     &format!("ciginstaller carton show {}", c.version),
                 )
             })?;
-            named(members)
+            Ok(here(named(members)?))
         }
     }
 }
@@ -483,7 +494,22 @@ pub fn run_locked(cx: &mut Cx, a: &InstallArgs) -> Result<Report, InstallerError
     let m: Manifest = cx.manifest(ManifestMode::Fresh)?.clone();
     let carton = pick_carton(cx, &m, a)?.clone();
     let cv = carton.version.clone();
-    let tools = tools_of(&carton, &m, a)?;
+    let (tools, left_out) = tools_of(&carton, &m, a, &cx.target)?;
+    let left_out_note = (!left_out.is_empty()).then(|| super::left_out_line(&left_out, &cx.target));
+    if tools.is_empty() {
+        return Err(refused(
+            "E1815",
+            format!(
+                "nothing of {} is made for {}",
+                match &a.what {
+                    What::Pack(p) => format!("pack {p} of carton {cv}"),
+                    _ => format!("carton {cv}"),
+                },
+                cx.target
+            ),
+            &format!("ciginstaller carton show {cv}"),
+        ));
+    }
 
     // refusals before a byte is fetched
     if m.is_carton_yanked(&cv) && !a.allow_yanked {
@@ -608,12 +634,15 @@ pub fn run_locked(cx: &mut Cx, a: &InstallArgs) -> Result<Report, InstallerError
         });
     if todo.is_empty() && recorded && reachable && cx.state.machine_carton.is_some() {
         record_answers(cx, a)?;
-        return Ok(
-            Report::done(format!("{what_text} is already installed")).data(json!({
-                "carton": cv.to_string(), "installed": [], "changed": false,
-                "first_run": first_run_view(&cx.state),
-            })),
-        );
+        let mut r = Report::done(format!("{what_text} is already installed"));
+        if let Some(n) = &left_out_note {
+            r = r.detail(n.clone());
+        }
+        return Ok(r.data(json!({
+            "carton": cv.to_string(), "installed": [], "changed": false,
+            "left_out": left_out,
+            "first_run": first_run_view(&cx.state),
+        })));
     }
     if a.dry_run {
         let mut r = Report::done(format!("dry run: would install {what_text}"));
@@ -625,8 +654,11 @@ pub fn run_locked(cx: &mut Cx, a: &InstallArgs) -> Result<Report, InstallerError
             };
             r = r.detail(format!("{t} {v}: {verb}"));
         }
+        if let Some(n) = &left_out_note {
+            r = r.detail(n.clone());
+        }
         return Ok(r.data(json!({
-            "carton": cv.to_string(), "dry_run": true,
+            "carton": cv.to_string(), "dry_run": true, "left_out": left_out,
             "tools": want.iter().map(|(t, v)| json!({"tool": t, "version": v.to_string()})).collect::<Vec<_>>()
         })));
     }
@@ -744,6 +776,9 @@ pub fn run_locked(cx: &mut Cx, a: &InstallArgs) -> Result<Report, InstallerError
             rep = rep.detail("the bundle is unsigned until #9; every build was checked against the manifest inside it");
         }
     }
+    if let Some(n) = &left_out_note {
+        rep = rep.detail(n.clone());
+    }
     for w in &warnings {
         rep = rep.detail(format!("warning {w}"));
     }
@@ -831,6 +866,7 @@ pub fn run_locked(cx: &mut Cx, a: &InstallArgs) -> Result<Report, InstallerError
     Ok(rep.data(json!({
         "carton": cv.to_string(),
         "changed": true,
+        "left_out": left_out,
         "source": cx.source.name(),
         "preset": a.preset,
         "first_run": first_run_view(&cx.state),
@@ -992,11 +1028,13 @@ fn apply(cx: &mut Cx, txn: &mut Txn, p: &Plan<'_>) -> Result<Applied, InstallerE
         record_first_run(&mut state, fr);
     }
     let cvs = cv.to_string();
+    // what this machine takes of the carton: a product that is not made for it is left out on
+    // purpose, and a record without it is whole
     let all_products: BTreeSet<&String> = p
         .carton
         .products
         .keys()
-        .filter(|t| t.as_str() != "ciginstaller")
+        .filter(|t| t.as_str() != "ciginstaller" && p.m.made_for(t, &cx.target))
         .collect();
     let reason = p.args.reason.clone().unwrap_or_else(|| match &p.args.what {
         What::Carton => "install carton".to_string(),
