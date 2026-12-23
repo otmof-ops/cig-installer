@@ -174,12 +174,18 @@ pub fn run(cx: &mut Cx, a: &UpdateArgs) -> Result<Updated, InstallerError> {
         Pick::Nothing(r) => return done(r),
     };
     let tv = target.version.clone();
-    let changes = changes_of(&m, &cur, &target, &cx.state);
-    let want: Vec<(String, Version)> = target
-        .products
+    // A product that is not made for this machine is left out of the carton here, as `install
+    // carton` leaves it out: it is neither fetched nor counted as a change, and the update says
+    // so in one line when the new carton brings it or moves it.
+    let (changes, not_here): (Vec<ToolChange>, Vec<ToolChange>) =
+        changes_of(&m, &cur, &target, &cx.state)
+            .into_iter()
+            .partition(|c| m.made_for(&c.tool, &cx.target));
+    let (want, _) = m.products_for(&target, &cx.target);
+    let left_out: Vec<String> = not_here
         .iter()
-        .filter(|(t, _)| t.as_str() != "ciginstaller")
-        .map(|(t, v)| (t.clone(), v.clone()))
+        .filter(|c| c.to.is_some())
+        .map(|c| c.tool.clone())
         .collect();
 
     // plan: refusals and the marry-up check of the result, before a byte is fetched
@@ -189,6 +195,9 @@ pub fn run(cx: &mut Cx, a: &UpdateArgs) -> Result<Updated, InstallerError> {
     let pin_note = project_note(cx, a, &tv);
     if let Some(n) = &pin_note {
         warnings.push(n.clone());
+    }
+    if !left_out.is_empty() {
+        warnings.push(super::left_out_line(&left_out, &cx.target));
     }
     // `rollout = N%`: an explicit update is the person's own word and goes ahead; outside the
     // share it says so (the id and the bucket are never shown)
@@ -988,8 +997,9 @@ fn switch(
     let curs = cur.to_string();
     let newly_added = !state.cartons.contains_key(&tv);
     let mut tools = std::collections::BTreeMap::new();
-    for (t, v) in target.products.iter().filter(|(t, _)| *t != "ciginstaller") {
-        // the receipt must be there: every tool of the carton is installed by now
+    for (t, v) in &m.products_for(target, &cx.target).0 {
+        // the receipt must be there: every tool of the carton this machine takes is installed
+        // by now
         if read_receipt(&home, t, v).is_err() {
             return Err(bug(format!(
                 "{t} {v} has no receipt after it was installed"

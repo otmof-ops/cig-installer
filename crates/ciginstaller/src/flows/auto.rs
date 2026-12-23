@@ -185,12 +185,9 @@ fn security_ids(
     ids
 }
 
-fn items_of(c: &Carton) -> Vec<(String, Version)> {
-    c.products
-        .iter()
-        .filter(|(t, _)| t.as_str() != "ciginstaller")
-        .map(|(t, v)| (t.clone(), v.clone()))
-        .collect()
+/// A carton as this machine takes it: a product that is not made for it is left out.
+fn items_of(m: &Manifest, c: &Carton, host: &Host) -> Vec<(String, Version)> {
+    m.products_for(c, &host.target()).0
 }
 
 /// The carton `auto_update = security` takes: the newest carton, newer than `cur`, not yanked, not
@@ -213,7 +210,7 @@ pub fn security_target<'m>(
             c.version > *cur && !c.version.is_prerelease() && !m.is_carton_yanked(&c.version)
         })
         .find_map(|c| {
-            let items = items_of(c);
+            let items = items_of(m, c, host);
             let refused = check(
                 m,
                 &Combination {
@@ -237,7 +234,7 @@ pub fn security_target<'m>(
 /// state's record of what was installed.
 fn current_items(cx: &Cx, m: &Manifest, cur: &Version) -> Vec<(String, Version)> {
     if let Some(c) = m.carton(cur) {
-        return items_of(c);
+        return items_of(m, c, &cx.host);
     }
     cx.state
         .cartons

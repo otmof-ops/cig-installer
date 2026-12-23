@@ -78,12 +78,9 @@ pub fn run(cx: &mut Cx, carton: Option<&str>) -> Result<Outcome, InstallerError>
         match m.newest_matching(&pin, None) {
             Some(c) => {
                 scope = format!("carton {}", c.version);
-                let items = c
-                    .products
-                    .iter()
-                    .filter(|(t, _)| t.as_str() != "ciginstaller")
-                    .map(|(t, v)| (t.clone(), v.clone()))
-                    .collect();
+                // the carton as this machine takes it: a product that is not made for it is left
+                // out on install, so it is not checked as if it were to be installed
+                let (items, _) = m.products_for(c, &cx.target);
                 findings.extend(check(
                     &m,
                     &Combination {

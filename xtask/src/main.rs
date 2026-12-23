@@ -11,7 +11,7 @@ use xtask::assemble::{assemble, latest_members, next_candidate, sidecar_line, Ki
 
 const USAGE: &str = "\
 usage:
-  cargo xtask manifest assemble --carton <v> [--cig <v>] [--cigo <v>] [--cigcompile <v>] [--cigar <v>]
+  cargo xtask manifest assemble --carton <v> [--cig <v>] [--cigo <v>] [--cigcompile <v>] [--cig-cherry <v>] [--cigar <v>]
         [--installer <v>] [--tool <name>=<v>]... [--pack <name>=<tool>,<tool>]...
         [--notes <text>] [--channel stable] [--previous <manifest.toml>]
         [--expires-days 30] [--out <file>]
@@ -37,7 +37,7 @@ usage:
   cargo xtask fixture-mirror <dir> [--candidate <ver> [--candidate-cig <ver>] [--candidate-cigo <ver>]]
   cargo xtask tokens [--check]
   cargo xtask carton-local --carton <v> --out <dir> [--cig <tree>] [--cigo <tree>]
-        [--cigcompile <tree>] [--cigar <tree>] [--installer <tree>] [--work <dir>]
+        [--cigcompile <tree>] [--cig-cherry <tree>] [--cigar <tree>] [--installer <tree>] [--work <dir>]
         [--target <rust-target>] [--channel stable] [--expires-days 30]
         (builds each product given a tree for one target, as its release workflow does, and
         writes a directory `ciginstaller install carton <v> --from <dir>` reads; publishes nothing)";
@@ -160,7 +160,7 @@ fn carton_local_cmd(rest: &[&str]) {
                     .parse()
                     .unwrap_or_else(|_| usage("--expires-days takes a number"))
             }
-            "--cig" | "--cigo" | "--cigcompile" | "--cigar" | "--installer" => {
+            "--cig" | "--cigo" | "--cigcompile" | "--cig-cherry" | "--cigar" | "--installer" => {
                 let tool = match *flag {
                     "--installer" => "ciginstaller",
                     f => &f[2..],
@@ -227,7 +227,7 @@ fn assemble_cmd(rest: &[&str]) {
         };
         match *flag {
             "--carton" => carton = Some(version(&value(), "--carton")),
-            "--cig" | "--cigo" | "--cigcompile" | "--cigar" | "--installer" => {
+            "--cig" | "--cigo" | "--cigcompile" | "--cig-cherry" | "--cigar" | "--installer" => {
                 let tool = match *flag {
                     "--installer" => "ciginstaller",
                     f => &f[2..],

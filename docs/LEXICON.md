@@ -13,7 +13,7 @@ docs, the manual's name is given beside them.
 | word | means | the manual's name |
 |---|---|---|
 | **stick** | one product's build, taken from a carton: `ciginstaller install stick cig`. | a single tool |
-| **pack** | a named slice of a carton, a few products that go together: `dev` (cig, cigo), `builder` (dev plus CigCompile and CigarScript), `security` (dev plus the guard), or your own with `--pick`. Packs are data in the carton manifest, so any carton can add one. | a set of tools |
+| **pack** | a named slice of a carton, a few products that go together: `dev` (cig, cigo, and cig-cherry where it is made), `builder` (dev plus CigCompile and CigarScript), `security` (dev plus the guard), or your own with `--pick`. Packs are data in the carton manifest, so any carton can add one. | a set of tools |
 | **carton** | the whole family at versions that were tested together, released whenever any product releases. Everything the installer installs comes out of one carton, so it all matches. | a release set |
 | **channel** | the line of cartons you follow: `stable`, `beta` or `nightly`. | release channel |
 | **burn** | one change to the machine, made through the journal: it says what will change before it happens, and a failed or interrupted one rolls back to exactly the previous state. Every install and update is a burn. "Nothing real happens unless you burn." | a transaction |

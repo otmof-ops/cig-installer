@@ -62,15 +62,25 @@ pub(super) fn plain(name: &str) -> bool {
 pub(super) struct Builds {
     pub arts: Vec<(Artifact, Target)>,
     pub missing: Vec<(String, Version, Target)>,
+    /// `(tool, target)` for a target the tool is not made for: no file, and no fault.
+    pub left_out: Vec<(String, Target)>,
 }
 
+/// The builds of `tools` for `targets`. A product that is not made for a target is left out
+/// there (`left_out`), as an install on that machine leaves it out; a build that is missing for
+/// a target the product declares is `missing`, and the caller refuses.
 pub(super) fn builds_for(m: &Manifest, tools: &[(String, Version)], targets: &[Target]) -> Builds {
     let mut b = Builds {
         arts: Vec::new(),
         missing: Vec::new(),
+        left_out: Vec::new(),
     };
     for (tool, v) in tools {
         for t in targets {
+            if !m.made_for(tool, t) {
+                b.left_out.push((tool.clone(), t.clone()));
+                continue;
+            }
             match m.artifact(tool, v, t) {
                 Some(a) => {
                     if !b.arts.iter().any(|(x, _)| {
@@ -136,6 +146,23 @@ pub fn run(cx: &mut Cx, a: &BundleArgs) -> Result<Report, InstallerError> {
         .map(|(t, v)| (t.clone(), v.clone()))
         .collect();
     let builds = builds_for(&m, &tools, &targets);
+    // A target that no product of the carton names is not a machine this carton is for (a
+    // mistyped `--targets` lands here): refused, where a target that some products name and
+    // others do not gets the carton without those others.
+    for t in &targets {
+        let name = t.to_string();
+        let named = tools
+            .iter()
+            .any(|(tool, _)| m.tool(tool).is_some_and(|d| d.targets.contains(&name)));
+        if !named && builds.left_out.iter().any(|(_, x)| x == t) {
+            return Err(InstallerError::new(
+                "E1815",
+                format!("no product of carton {cv} is made for {t}"),
+            )
+            .with_fix(format!("ciginstaller carton show {cv} --verbose"))
+            .with_exit(EXIT_REFUSED));
+        }
+    }
     if let Some((t, v, target)) = builds.missing.first() {
         return Err(InstallerError::new(
             "E1815",
@@ -236,7 +263,7 @@ pub fn run(cx: &mut Cx, a: &BundleArgs) -> Result<Report, InstallerError> {
             s
         }
     };
-    Ok(Report::done(format!(
+    let mut rep = Report::done(format!(
         "bundle {} written: carton {cv} for {}",
         out.display(),
         targets
@@ -256,8 +283,24 @@ pub fn run(cx: &mut Cx, a: &BundleArgs) -> Result<Report, InstallerError> {
          it reaches pinned for builds this ciginstaller has pins for, and is otherwise refused \
          unless allow_single_source is set",
     )
-    .next(format!("ciginstaller install carton --from {quoted}"))
-    .data(json!({
+    .next(format!("ciginstaller install carton --from {quoted}"));
+    let mut left_out: Vec<String> = Vec::new();
+    for t in &targets {
+        let names: Vec<String> = builds
+            .left_out
+            .iter()
+            .filter(|(_, x)| x == t)
+            .map(|(n, _)| n.clone())
+            .collect();
+        if !names.is_empty() {
+            left_out.push(super::left_out_line(&names, t));
+        }
+    }
+    for l in &left_out {
+        rep = rep.detail(l.clone());
+    }
+    Ok(rep.data(json!({
+        "left_out": builds.left_out.iter().map(|(n, t)| json!({"tool": n, "target": t.to_string()})).collect::<Vec<_>>(),
         "out": out.display().to_string(),
         "carton": cv.to_string(),
         "channel": channel,

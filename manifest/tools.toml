@@ -40,6 +40,26 @@ shims   = [ { name = "cigcompile", path = "bin/cigcompile", windows_path = "bin/
 targets = [ "freebsd-x86_64", "linux-aarch64", "linux-arm", "linux-x86_64", "macos-aarch64", "macos-x86_64", "windows-aarch64", "windows-x86_64" ]
 attests = true
 
+# What cig starts to compile the hot code of a script to machine code: `cig cherry warm`, and a
+# script's own runs from the cig that warms a script by its runs. Read from otmof-ops/cig-compile,
+# .github/workflows/release.yml at tag v0.6.0: a tag `vX.Y.Z` builds `cig-cherry` (Cargo.toml's
+# third [[bin]]) with `cargo build --release --bin cig-cherry` and publishes it as
+# `cig-cherry-${GITHUB_REF_NAME}-<os>-<arch>` with a `.sha256` beside it, then attests it with the
+# cigcompile assets of the same run, for the two targets below: the machines cig loads native code
+# on (otmof-ops/cig-script#349). On every other machine a carton leaves this product out, and
+# that is no error. A build works with exactly one cig and says which in `cig-cherry --versions`
+# (`cigscript X.Y.Z`), so every `[product.cig-cherry."<version>"]` carries
+# `requires = { cig = "=X.Y.Z" }` and the two move together.
+[tool.cig-cherry]
+repo    = "otmof-ops/cig-compile"
+tag     = "v{version}"
+layout  = "binary"
+asset   = "cig-cherry-v{version}-{os}-{arch}"
+sidecar = "{asset}.sha256"
+shims   = [ { name = "cig-cherry", path = "bin/cig-cherry" } ]
+targets = [ "linux-aarch64", "linux-x86_64" ]
+attests = true
+
 # CigarScript's package tool and its language server. Read from otmof-ops/cigar-script,
 # .github/workflows/release.yml: a tag `vX.Y.Z` builds `cigar` and `cigar-lsp` (Cargo.toml's two
 # [[bin]]) and packs them as `cigar-${GITHUB_REF_NAME}-<os>-<arch>.tar.gz`, holding `bin/cigar` and

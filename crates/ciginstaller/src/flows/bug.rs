@@ -35,6 +35,7 @@ pub const PARTS: &[(&str, &str, char)] = &[
     ("cig", "cig", 'c'),
     ("cigo", "cigo", 'o'),
     ("cigcompile", "CigCompile", 'm'),
+    ("cig-cherry", "cig-cherry", 'h'),
     ("program", "a compiled program", 'p'),
     ("cigar", "CigarScript", 'a'),
     ("installer", "the installer", 'i'),
@@ -70,6 +71,7 @@ pub fn part_of(word: &str) -> Result<&'static str, InstallerError> {
         "cigorchestrator" => "cigo",
         "cigscript" => "cig",
         "cigarscript" => "cigar",
+        "cigcherry" => "cig-cherry",
         "ciginstaller" => "installer",
         "compiledprogram" | "compiled" => "program",
         "notsure" => "unsure",
@@ -81,7 +83,7 @@ pub fn part_of(word: &str) -> Result<&'static str, InstallerError> {
         .map(|(p, _, _)| *p)
         .ok_or_else(|| {
             usage(format!(
-                "`{word}` is not a part of the family; the parts are cig, cigo, cigcompile, program, cigar, installer and unsure"
+                "`{word}` is not a part of the family; the parts are cig, cigo, cigcompile, cig-cherry, program, cigar, installer and unsure"
             ))
         })
 }
@@ -98,7 +100,8 @@ pub fn repo_of(part: &str) -> &'static str {
     crash::repo_of_origin(match part {
         "cig" | "program" => "cig",
         "cigo" => "cigo",
-        "cigcompile" => "cigcompile",
+        // cig-cherry is built and released by cig-compile
+        "cigcompile" | "cig-cherry" => "cigcompile",
         "cigar" => "cigar",
         _ => ORIGIN,
     })
@@ -283,6 +286,7 @@ pub fn doctor_for(cx: &mut Cx, part: &str) -> Value {
         "cig" | "program" => Some("cig"),
         "cigo" => Some("cigo"),
         "cigcompile" => Some("cigcompile"),
+        "cig-cherry" => Some("cig-cherry"),
         "cigar" => Some("cigar"),
         _ => None,
     };

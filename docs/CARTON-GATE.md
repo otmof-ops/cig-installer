@@ -11,8 +11,9 @@ A carton is proven before anything of it is published. Two pieces do it:
 
 ## The carton directory
 
-`cargo xtask carton-local --carton <v> --out <dir> --cig <tree> --cigo <tree> --cigcompile <tree> --cigar <tree> --installer <tree> [--work <dir>] [--target <rust-target>]`
+`cargo xtask carton-local --carton <v> --out <dir> --cig <tree> --cigo <tree> --cigcompile <tree> [--cig-cherry <tree>] --cigar <tree> --installer <tree> [--work <dir>] [--target <rust-target>]`
 
+- `--cig-cherry` takes the cig-compile tree again and builds its `cig-cherry` binary (`cargo build --release --bin cig-cherry`). It is refused for a target `manifest/tools.toml` does not list for it. The summary names it `CIG_CHERRY` and `CIG_CHERRY_ASSET`. The gate script has no step for it yet.
 - Each product is built the way its release workflow builds it, with the same file name, the same archive layout and a `.sha256` sidecar in `sha256sum`'s format. The asset names come from `manifest/tools.toml`.
 - The target defaults to the release workflows' target for this machine; on Linux that is the static musl build (`x86_64-unknown-linux-musl` needs `musl-gcc`).
 - The products are built against each other's trees, not the pinned releases. cigar is built against the local cig-script, and cigcompile against the local cig-script and cigar-script. Both use cargo patch overrides on the command line (`--config patch."https://github.com/otmof-ops/cig-script".cigscript.path=...`). A patched build rewrites its lock file, so it builds from a copy of its tree under `<work>/<tool>/src`; the trees themselves are never written.

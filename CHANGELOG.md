@@ -9,6 +9,28 @@ project follows semantic versioning.
 
 ### Added
 
+- **`cig-cherry` comes with cig** (#79). `cig-cherry` is what cig starts to
+  compile a script's hot code to machine code. It is a product of its own
+  in `manifest/tools.toml`, released by cig-compile for `linux-x86_64` and
+  `linux-aarch64`, with one shim, `bin/cig-cherry`. A carton names it with
+  `requires = { cig = "=X.Y.Z" }`, so the marry-up check, `update` and
+  `rollback` move it with its cig in one transaction. `which`, `status`,
+  `bug --part cig-cherry` and the crash routes know it; its reports go to
+  cig-compile. `doctor --tools` asks it `--versions` and names a build
+  made for another cig than the one beside it, with both versions and the
+  command that mends it. `cargo xtask manifest assemble` and `cargo xtask
+  carton-local` take `--cig-cherry`.
+- **A product that is not made for a machine is left out there.** `install
+  carton`, `install pack`, `update`, `bundle` and `check --carton` leave
+  out a product whose `targets` do not name the machine, and say so in one
+  line (`cig-cherry is not made for macos-aarch64, so it is left out`). It
+  gets no shim, the carton's record counts as whole, and `carton show`
+  marks it. Before, one such product made `install carton` refuse the
+  whole carton with E1815. Asked for by its own name (`install stick`,
+  `install pack --pick`) it is still E1815, and so is a build that is
+  missing for a target the product declares. The JSON of `install`,
+  `bundle` and `carton show` gains `left_out`.
+
 - **cigo's lowering is paid at install, not at its next call**
   (cig-orchestrator#142). From cig 1.25.0, cigo can run on cig's bytecode
   VM, which starts it in about a third of the time once its script has

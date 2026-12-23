@@ -24,16 +24,17 @@ use pins::{
 };
 
 /// The tools the shim serves.
-pub const TOOLS: [&str; 4] = ["cig", "cigo", "cigcompile", "cigar"];
+pub const TOOLS: [&str; 5] = ["cig", "cigo", "cigcompile", "cig-cherry", "cigar"];
 
 /// The shim files the installer places in `bin/` and the tool each runs. One tool may have more
 /// than one shim: `cigar-lsp` is a shim of `cigar` so that an editor that starts `cigar-lsp` in a
 /// project gets the language server of the cigar the project resolves to. A name not in this
 /// table is refused (E1844), the same as a name not in [`TOOLS`] before this table existed.
-pub const SHIMS: [(&str, &str); 5] = [
+pub const SHIMS: [(&str, &str); 6] = [
     ("cig", "cig"),
     ("cigo", "cigo"),
     ("cigcompile", "cigcompile"),
+    ("cig-cherry", "cig-cherry"),
     ("cigar", "cigar"),
     ("cigar-lsp", "cigar"),
 ];

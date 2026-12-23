@@ -71,6 +71,7 @@ const COMMAND_WORDS: &[&str] = &[
     "cig",
     "cigo",
     "cigcompile",
+    "cig-cherry",
     "cigar",
     "cigar-lsp",
     "stable",

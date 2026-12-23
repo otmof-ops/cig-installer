@@ -146,7 +146,11 @@ fn switch_checks(cx: &Cx, target: &str, old: Option<&str>) -> Result<Vec<String>
         let meant = |t: &str| {
             let cv = Version::parse(target).ok();
             match (&manifest, cv) {
-                (Some(m), Some(cv)) => m.carton(&cv).is_some_and(|c| c.products.contains_key(t)),
+                // a product that is not made for this machine is left out of the carton here: its
+                // absence from the record is the design too
+                (Some(m), Some(cv)) => m
+                    .carton(&cv)
+                    .is_some_and(|c| c.products.contains_key(t) && m.made_for(t, &cx.target)),
                 // no cache to tell a gap from the design: nothing proves a gap, so warn
                 _ => false,
             }

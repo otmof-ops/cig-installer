@@ -309,7 +309,7 @@ Related: [`E1813`](#e1813-no-such-pack), [`E1843`](#e1843-no-per-tool-pin-file-f
 
 **Kind of no:** don't have any over here (nobody's: right place, right you, nothing there; 404 from the server's side; an empty result).
 
-The carton has no build of a product for this operating system and architecture.
+A product was asked for by its own name and is not made for this operating system and architecture, or the manifest lacks a build for a target the product declares. A carton or a pack leaves out a product that is not made for the machine and says so in one line; that is no error.
 
 **What to type next:** `ciginstaller carton show <version> --verbose` lists the targets
 

@@ -401,7 +401,7 @@ fn a4_which_with_no_tool_lists_every_tool_and_why() {
     let d = data(&fx, &["which", "--why"]);
     let rows = d["tools"].as_array().unwrap();
     // one row per tool, not per shim: cigar-lsp is listed under cigar's `shims` field
-    assert_eq!(rows.len(), 4, "{d}");
+    assert_eq!(rows.len(), 5, "{d}");
     let row = |t: &str| rows.iter().find(|r| r["tool"] == t).unwrap();
     for t in ["cig", "cigo"] {
         let r = row(t);
@@ -432,7 +432,7 @@ fn a4_which_with_no_tool_lists_every_tool_and_why() {
 
     let o = cigi(&fx, &["--plain", "which"]);
     ok(&o);
-    assert!(out(&o).contains("2 of 4"), "{}", out(&o));
+    assert!(out(&o).contains("2 of 5"), "{}", out(&o));
     // the text form has an "also" line under cigar's row
     assert!(out(&o).contains("also: cigar-lsp"), "{}", out(&o));
 }

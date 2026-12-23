@@ -121,6 +121,14 @@ pub struct ReleaseNames {
 }
 
 impl ToolDef {
+    /// Is this product made for `target`? True when `targets` names it, or names `any`. A
+    /// product that is not made for a machine is left out of a carton there; a build that is
+    /// missing for a target the product does declare is a fault of the release (E1815).
+    pub fn made_for(&self, target: &Target) -> bool {
+        let name = target.to_string();
+        self.targets.iter().any(|t| t == "any" || *t == name)
+    }
+
     /// The names `version` has for `target` (`any`, or `os-arch`), from this tool's templates.
     /// The one place the templates are filled in: the parser and `xtask manifest assemble` agree.
     pub fn names(&self, version: &Version, target: &str) -> Result<ReleaseNames, String> {
@@ -1381,6 +1389,30 @@ impl Manifest {
     /// "Which cigo is in carton 1.1.2?"
     pub fn build_in(&self, carton: &CartonVersion, tool: &str) -> Option<&Version> {
         self.cartons.get(carton)?.products.get(tool)
+    }
+
+    /// Is `tool` made for `target` ([`ToolDef::made_for`])? A tool the manifest does not define
+    /// counts as made: what is wrong with it is said by the checks that look for its build.
+    pub fn made_for(&self, tool: &str, target: &Target) -> bool {
+        self.tools.get(tool).is_none_or(|d| d.made_for(target))
+    }
+
+    /// The products of `carton` a machine of `target` takes (never the installer itself), and
+    /// the names of those it leaves out because they are not made for it.
+    pub fn products_for(
+        &self,
+        carton: &Carton,
+        target: &Target,
+    ) -> (Vec<(String, Version)>, Vec<String>) {
+        let (mut takes, mut left_out) = (Vec::new(), Vec::new());
+        for (t, v) in carton.products.iter().filter(|(t, _)| *t != "ciginstaller") {
+            if self.made_for(t, target) {
+                takes.push((t.clone(), v.clone()));
+            } else {
+                left_out.push(t.clone());
+            }
+        }
+        (takes, left_out)
     }
 
     /// The download for a build on a target: the exact target, else `any`.
